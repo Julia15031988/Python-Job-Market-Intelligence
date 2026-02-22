@@ -1,38 +1,30 @@
 import scrapy
-from scrapy.http import Response
-from pathlib import Path
 
 
 class WorkuaSpider(scrapy.Spider):
     name = "workua"
     allowed_domains = ["work.ua"]
-    start_urls = ["https://work.ua"]
+    start_urls = ["https://www.work.ua/jobs-python/"]
 
-
-    def parse(self, response: Response):
-
-        # 1. знаходимо всі вакансії на сторінці
-        vacancies = response.css("div.card")
+    def parse(self, response):
+        vacancies = response.css("div.job-link")
 
         for vacancy in vacancies:
-            link = vacancy.css("h2 a::attr(href)").get()
-            if link:
-                yield response.follow(link, callback=self.parse_vacancy)
+            link = vacancy.css("a.cut-top::attr(href)").get()
+            if link and "/jobs/" in link:
+                yield response.follow(link, callback=self.parse_job)
 
-        # 2. наступна сторінка
         next_page = response.css("a[rel='next']::attr(href)").get()
         if next_page:
             yield response.follow(next_page, callback=self.parse)
 
-    def parse_vacancy(self, response: Response):
-
-        title = response.css("h1::text").get()
-        company = response.css(".text-muted a::text").get()
-        description = " ".join(response.css("#job-description *::text").getall())
-
+    def parse_job(self, response):
         yield {
-            "title": title,
-            "company": company,
-            "description": description,
+            "title": response.css("h1::text").get(),
+            "company": response.css(".company::text").get(),
+            "location": response.css(".location::text").get(),
+            "experience": response.css(".exp::text").get(),
+            "description": " ".join(response.css(".text *::text").getall()),
+            "date": response.css(".date::text").get(),
             "url": response.url
         }
